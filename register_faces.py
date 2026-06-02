@@ -7,34 +7,123 @@ from insightface.app import FaceAnalysis
 app = FaceAnalysis(name='buffalo_l')
 app.prepare(ctx_id=0)
 
-database = {}
+FOLDER = "known_faces"
 
-folder = "known_faces"
 
-for filename in os.listdir(folder):
+def build_database():
 
-    path = os.path.join(folder, filename)
+    database = {}
 
-    img = cv2.imread(path)
+    for filename in os.listdir(FOLDER):
 
-    if img is None:
-        print(f"Cannot read {filename}")
-        continue
+        path = os.path.join(FOLDER, filename)
 
-    faces = app.get(img)
+        img = cv2.imread(path)
 
-    if len(faces) == 0:
-        print(f"No face found in {filename}")
-        continue
+        if img is None:
+            print(f"Cannot read {filename}")
+            continue
 
-    embedding = faces[0].embedding
+        faces = app.get(img)
 
-    name = os.path.splitext(filename)[0]
+        if len(faces) == 0:
+            print(f"No face found in {filename}")
+            continue
 
-    database[name] = embedding
+        embedding = faces[0].embedding
 
-    print(f"Registered: {name}")
+        name = os.path.splitext(filename)[0]
 
-np.save("face_database.npy", database)
+        database[name] = embedding
 
-print("\nDatabase saved successfully!")
+        print(f"Registered: {name}")
+
+    np.save("face_database.npy", database)
+
+    print("\nDatabase saved successfully!")
+
+
+def register_from_camera():
+
+    name = input("Enter person's name: ").strip()
+
+    if not name:
+        print("Invalid name")
+        return
+
+    cap = cv2.VideoCapture(0)
+
+    print("\nPress SPACE to capture")
+    print("Press ESC to cancel")
+
+    while True:
+
+        ret, frame = cap.read()
+
+        if not ret:
+            break
+
+        cv2.putText(
+            frame,
+            f"Register: {name}",
+            (20, 40),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            (0, 255, 0),
+            2
+        )
+
+        cv2.imshow("Register Face", frame)
+
+        key = cv2.waitKey(1)
+
+        # SPACE
+        if key == 32:
+
+            faces = app.get(frame)
+
+            if len(faces) == 0:
+                print("No face detected")
+                continue
+
+            filename = f"{name}.jpg"
+
+            path = os.path.join(FOLDER, filename)
+
+            cv2.imwrite(path, frame)
+
+            print(f"Saved: {filename}")
+
+            break
+
+        # ESC
+        elif key == 27:
+            break
+
+    cap.release()
+    cv2.destroyAllWindows()
+
+    print("\nUpdating database...")
+    build_database()
+
+
+while True:
+
+    print("\n===== FACE REGISTRATION =====")
+    print("1. Build database from folder")
+    print("2. Register person using webcam")
+    print("3. Exit")
+
+    choice = input("Choose: ")
+
+    if choice == "1":
+        build_database()
+
+    elif choice == "2":
+        register_from_camera()
+
+    elif choice == "3":
+        break
+
+    else:
+        print("Invalid choice")
